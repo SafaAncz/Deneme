@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uzay Yarışı - Dil Destekli</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@600;700&display=swap');
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #020508;
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Dil Seçeneği */
+        #lang-switch {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 200;
+        }
+        .lang-btn {
+            padding: 5px 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            border: 1px solid #00d4ff;
+            background: transparent;
+            color: #00d4ff;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .lang-btn.active { background: #00d4ff; color: #000; }
+
+        .wrapper {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 30px;
+            z-index: 1;
+        }
+
+        .left-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8em;
+            letter-spacing: 5px;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            text-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
+        }
+
+        #canvas-wrap {
+            position: relative;
+            background: radial-gradient(circle, #0a1a2f 0%, #020508 100%);
+            border: 2px solid rgba(0, 212, 255, 0.2);
+            border-radius: 50%;
+            padding: 5px;
+        }
+
+        canvas { display: block; border-radius: 50%; }
+
+        .ball-label {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+        .ball-label img {
+            width: 36px;
+            height: 26px;
+            display: block;
+            border: 2.5px solid #fff;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);
+            border-radius: 4px;
+        }
+
+        #winner-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5);
+            background: rgba(0, 0, 0, 0.85);
+            border: 3px solid #ffd700;
+            border-radius: 20px;
+            padding: 25px;
+            text-align: center;
+            display: none;
+            z-index: 100;
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 50px rgba(255, 215, 0, 0.4);
+            backdrop-filter: blur(10px);
+            min-width: 250px;
+        }
+        #winner-overlay.active { display: block; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        #winner-overlay h2 { font-family: 'Orbitron', sans-serif; color: #ffd700; font-size: 1.2em; margin-bottom: 10px; letter-spacing: 2px; }
+        .winner-content { font-size: 2em; font-weight: 900; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .winner-flag { width: 80px; border: 3px solid #fff; border-radius: 5px; }
+        .trophy { font-size: 1.5em; animation: bounce 1s infinite; }
+
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        .controls { margin-top: 20px; display: flex; gap: 10px; }
+
+        button {
+            padding: 12px 25px;
+            font-family: 'Orbitron', sans-serif;
+            background: transparent;
+            color: #00d4ff;
+            border: 2px solid #00d4ff;
+            cursor: pointer;
+            font-weight: 900;
+            letter-spacing: 1px;
+            transition: 0.3s;
+        }
+        button:hover { background: #00d4ff; color: #000; box-shadow: 0 0 15px #00d4ff; }
+        #stopBtn { border-color: #ff4444; color: #ff4444; }
+        #stopBtn:hover { background: #ff4444; color: #000; box-shadow: 0 0 15px #ff4444; }
+
+        #muteBtn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        #ranking-panel {
+            width: 220px;
+            background: rgba(0, 20, 40, 0.9);
+            border: 1px solid #00d4ff;
+            border-radius: 10px;
+            padding: 15px;
+            height: 450px;
+            overflow-y: auto;
+        }
+        #ranking-panel h3 { font-size: 12px; text-align: center; color: #00d4ff; border-bottom: 1px solid rgba(0, 212, 255, 0.3); padding-bottom: 10px; margin-bottom: 10px; }
+        li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .rank-num { color: #00d4ff; font-weight: bold; width: 30px; }
+        .rank-img { width: 24px; border-radius: 2px; }
+        .rank-name { font-size: 13px; color: #fff; }
+    </style>
+</head>
+<body>
+
+<div id="lang-switch">
+    <button class="lang-btn active" onclick="setLang('tr')">TR</button>
+    <button class="lang-btn" onclick="setLang('en')">EN</button>
+</div>
+
+<div class="wrapper">
+    <div class="left-col">
+        <h1 id="ui-title">UZAY YARIŞI</h1>
+        <div id="canvas-wrap">
+            <canvas id="gameCanvas"></canvas>
+            <div id="winner-overlay">
+                <h2 id="ui-champion">ŞAMPİYON</h2>
+                <div class="winner-content" id="winner-data"></div>
+            </div>
+            <button id="muteBtn">🔊</button>
+        </div>
+        <div class="controls">
+            <button id="startBtn">YARIŞI BAŞLAT</button>
+            <button id="stopBtn">DURDUR</button>
+        </div>
+    </div>
+
+    <div id="ranking-panel">
+        <h3 id="ui-rank-title">◈ ELENME SIRASI ◈</h3>
+        <ul id="scoreList"></ul>
+    </div>
+</div>
+
+<script>
+// --- ÇEVİRİ VE VERİ ---
+const i18n = {
+    tr: { title: "UZAY YARIŞI", start: "YARIŞI BAŞLAT", stop: "DURDUR", resume: "DEVAM ET", champion: "ŞAMPİYON", rankTitle: "◈ ELENME SIRASI ◈" },
+    en: { title: "SPACE RACE", start: "START RACE", stop: "STOP", resume: "RESUME", champion: "CHAMPION", rankTitle: "◈ ELIMINATION ORDER ◈" }
+};
+let currentLang = 'tr';
+
+const COUNTRIES = [
+    { n: {tr:"Türkiye", en:"Turkey"}, code: "tr" }, { n: {tr:"Brezilya", en:"Brazil"}, code: "br" },
+    { n: {tr:"Almanya", en:"Germany"}, code: "de" }, { n: {tr:"Japonya", en:"Japan"}, code: "jp" },
+    { n: {tr:"Fransa", en:"France"}, code: "fr" }, { n: {tr:"Arjantin", en:"Argentina"}, code: "ar" },
+    { n: {tr:"İtalya", en:"Italy"}, code: "it" }, { n: {tr:"İngiltere", en:"England"}, code: "gb" },
+    { n: {tr:"İspanya", en:"Spain"}, code: "es" }, { n: {tr:"Hollanda", en:"Netherlands"}, code: "nl" }
+];
+
+// --- AYARLAR VE ELEMENTLER ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const canvasWrap = document.getElementById('canvas-wrap');
+const scoreList = document.getElementById('scoreList');
+const muteBtn = document.getElementById('muteBtn');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const winnerOverlay = document.getElementById('winner-overlay');
+const winnerData = document.getElementById('winner-data');
+
+const SIZE = 450;
+canvas.width = canvas.height = SIZE;
+const CX = SIZE/2, CY = SIZE/2, RING_R = 200, BALL_R = 18, WALL_W = 12;
+const TARGET_SPEED = 6.2;
+
+let balls = [], eliminated = [], rotation = 0, isRunning = false, isMuted = false;
+let animationId = null, audioCtx = null;
+
+// --- DİL FONKSİYONU ---
+function setLang(lang) {
+    currentLang = lang;
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    document.getElementById('ui-title').textContent = i18n[lang].title;
+    document.getElementById('ui-champion').textContent = i18n[lang].champion;
+    document.getElementById('ui-rank-title').textContent = i18n[lang].rankTitle;
+    startBtn.textContent = i18n[lang].start;
+    stopBtn.textContent = isRunning ? i18n[lang].stop : i18n[lang].resume;
+    updateRank(); // Listeyi güncelle
+}
+
+const getFlag = (code) => `https://flagcdn.com/w80/${code}.png`;
+
+// --- SES ---
+function playSound(freq, dur, type = "sine", vol = 0.05) {
+    if (isMuted) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+}
+
+// --- FİZİK ---
+function resolveBallCollisions() {
+    for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+            const b1 = balls[i], b2 = balls[j];
+            const dx = b2.x - b1.x, dy = b2.y - b1.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < BALL_R * 2) {
+                const angle = Math.atan2(dy, dx), sin = Math.sin(angle), cos = Math.cos(angle);
+                const v1n = b1.vx * cos + b1.vy * sin, v1t = -b1.vx * sin + b1.vy * cos;
+                const v2n = b2.vx * cos + b2.vy * sin, v2t = -b2.vx * sin + b2.vy * cos;
+                b1.vx = v2n * cos - v1t * sin; b1.vy = v2n * sin + v1t * cos;
+                b2.vx = v1n * cos - v2t * sin; b2.vy = v1n * sin + v2t * cos;
+                const overlap = BALL_R * 2 - dist;
+                b1.x -= (overlap/2) * cos; b1.y -= (overlap/2) * sin;
+                b2.x += (overlap/2) * cos; b2.y += (overlap/2) * sin;
+                playSound(400, 0.05);
+            }
+        }
+    }
+}
+
+function init() {
+    winnerOverlay.classList.remove('active');
+    document.querySelectorAll('.ball-label').forEach(el => el.remove());
+    balls = COUNTRIES.map((c, i) => {
+        const ang = (i / COUNTRIES.length) * Math.PI * 2;
+        const dist = 70;
+        const el = document.createElement('div');
+        el.className = 'ball-label';
+        el.innerHTML = `<img src="${getFlag(c.code)}">`;
+        canvasWrap.appendChild(el);
+        return { ...c, x: CX + Math.cos(ang)*dist, y: CY + Math.sin(ang)*dist, vx: Math.cos(ang)*TARGET_SPEED, vy: Math.sin(ang)*TARGET_SPEED, label: el };
+    });
+    eliminated = [];
+    scoreList.innerHTML = "";
+}
+
+function update() {
+    if (!isRunning) return;
+
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    rotation += 0.022;
+    const gapSize = 0.52;
+    const startA = rotation;
+    const endA = rotation + (Math.PI * 2 - gapSize);
+
+    ctx.beginPath();
+    ctx.arc(CX, CY, RING_R, startA, endA);
+    ctx.lineWidth = WALL_W;
+    ctx.strokeStyle = "#00d4ff";
+    ctx.stroke();
+
+    resolveBallCollisions();
+
+    for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        const mag = Math.sqrt(b.vx**2 + b.vy**2);
+        b.vx = (b.vx / mag) * TARGET_SPEED;
+        b.vy = (b.vy / mag) * TARGET_SPEED;
+
+        b.x += b.vx; b.y += b.vy;
+        b.label.style.left = b.x + 'px';
+        b.label.style.top = b.y + 'px';
+
+        const dist = Math.sqrt((b.x - CX)**2 + (b.y - CY)**2);
+        
+        if (dist + BALL_R >= RING_R - WALL_W/2) {
+            // Keskin çıkış kontrolü: Topun kenarlarının açılarını da kontrol ediyoruz
+            const angleCenter = (Math.atan2(b.y - CY, b.x - CX) + Math.PI * 10) % (Math.PI * 2);
+            // Kenar toleransı (topun boşluğa değip değmediğini anlamak için)
+            const angleEdge = BALL_R / RING_R; 
+
+            const sA = (startA + Math.PI * 10) % (Math.PI * 2);
+            const eA = (endA + Math.PI * 10) % (Math.PI * 2);
+
+            // Eğer merkezin açısı duvarın içindeyse çarp, değilse (boşluktaysa) fırla
+            let inWall = (sA < eA) ? (angleCenter >= sA && angleCenter <= eA) : (angleCenter >= sA || angleCenter <= eA);
+
+            if (inWall) {
+                const nx = (b.x - CX) / dist, ny = (b.y - CY) / dist;
+                const dot = b.vx * nx + b.vy * ny;
+                if(dot > 0) {
+                    b.vx -= 2 * dot * nx;
+                    b.vy -= 2 * dot * ny;
+                }
+                b.x = CX + nx * (RING_R - WALL_W/2 - BALL_R - 1);
+                b.y = CY + ny * (RING_R - WALL_W/2 - BALL_R - 1);
+                playSound(250, 0.08);
+            } else {
+                // Boşluk bölgesinde ve dışarı çıkma yolundaysa
+                if (dist > RING_R + 30) {
+                    const removed = balls.splice(i, 1)[0];
+                    removed.label.remove();
+                    eliminated.push(removed);
+                    updateRank();
+                    playSound(120, 0.2, "sawtooth");
+                    if (balls.length === 1) {
+                        isRunning = false;
+                        winnerData.innerHTML = `<img src="${getFlag(balls[0].code)}" class="winner-flag"><span>${balls[0].n[currentLang].toUpperCase()}</span><span class="trophy">🏆</span>`;
+                        winnerOverlay.classList.add('active');
+                        // Zafer melodisi
+                        [523, 659, 783, 1046].forEach((f, i) => setTimeout(() => playSound(f, 0.6, "square", 0.08), i * 150));
+                    }
+                }
+            }
+        }
+    }
+    animationId = requestAnimationFrame(update);
+}
+
+function updateRank() {
+    scoreList.innerHTML = eliminated.map((b, i) => `
+        <li>
+            <span class="rank-num">#${COUNTRIES.length - i}</span>
+            <img src="${getFlag(b.code)}" class="rank-img">
+            <span class="rank-name">${b.n[currentLang]}</span>
+        </li>
+    `).reverse().join('');
+}
+
+startBtn.onclick = () => {
+    if (animationId) cancelAnimationFrame(animationId);
+    isRunning = true;
+    stopBtn.textContent = i18n[currentLang].stop;
+    init();
+    update();
+};
+
+stopBtn.onclick = () => {
+    if (balls.length <= 1) return;
+    isRunning = !isRunning;
+    stopBtn.textContent = isRunning ? i18n[currentLang].stop : i18n[currentLang].resume;
+    if (isRunning) update();
+    else cancelAnimationFrame(animationId);
+};
+
+muteBtn.onclick = () => {
+    isMuted = !isMuted;
+    muteBtn.innerHTML = isMuted ? "🔇" : "🔊";
+};
+</script>
+</body>
+</html>
